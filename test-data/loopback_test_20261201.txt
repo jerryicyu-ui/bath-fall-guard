@@ -1,0 +1,86 @@
+﻿
+== Rtl8735b IoT Platform ==
+
+[Normal mode]
+BootFromNORFlash
+[Start Boot ROM...]
+=== Load PARTBL ===
+=== Load Done ===
+=== Load ISP_IQ ===
+[fcs chk pass]
+ISP_IQ @ 0x8461080, 0x2ff80, 0x0
+mfcs_data version 0x00010001
+fcs_data version 0x00010101
+=== Process ISP_IQ ===
+=== Load Done ===
+=== Load BL ===
+[Image Start Table @ 0x18200]
+=== Load Done ===
+
+== Boot Loader ==
+Sep 14 2026:19:14:06
+=== Load FCS Para ===
+=== Load Done ===
+[crc pass]
+=== Load ISP_IQ Sensor ===
+ISP_IQ @ 0x8461080, 0x2ff80
+=== Process ISP_IQ ===
+=== Load Done ===
+=== Load FW1 ===
+FW_ISP_IQ @ 0x8061080, 0x31f80
+=== Process FW_ISP_IQ ===
+DRAM_TYPE is DDR2 128MB.
+ddr_freq = 533
+VOE flash @ 0x8093080, 0x82f80
+FCS KM_status 0x00002081 err 0x0000200a
+Wait KM fcs done 0 us
+FCS TM_status 0x003f0000 
+store fcs data for application 
+It don't do the sensor initial process
+RAM TM_STATUS 0x00bf1208 err 0x00001208
+ read fcs_status 0x000000bf
+ read fcs_status 0x000000bf
+=== Process VOE IMG ===
+[Image Start Table @ 0x20106200]
+RAM Load @ 0x8116100->0x20106200, 0x5764
+DDR Load @ 0x811c080->0x70100000, 0x155e4
+=== FW Load Done ===
+
+Boot Loader <==
+
+== RAM Start ==
+Build @ 19:07:52, Sep 14 2026
+
+$8735b>==== radar_link test ====
+CLI> version
+RADAR CLI OK
+SEND sensorStop
+CLI> sensorStop
+TIMEOUT (no reply)
+SEND flushCfg
+CLI> flushCfg
+TIMEOUT (no reply)
+SEND dfeDataOutputMode 1
+CLI> dfeDataOutputMode 1
+TIMEOUT (no reply)
+SEND channelCfg 15 7 0
+CLI> channelCfg 15 7 0
+TIMEOUT (no reply)
+SEND adcCfg 2 1
+CLI> adcCfg 2 1
+TIMEOUT (no reply)
+SEND adcbufCfg -1 0 1 1 1
+CLI> adcbufCfg -1 0 1 1 1
+TIMEOUT (no reply)
+SEND profileCfg 0 60 359 7 57.14 0 0 70 1 256 5209 0 0 158
+CLI> profileCfg 0 60 359 7 57.14 0 0 70 1 256 5209 0 0 158
+TIMEOUT (no reply)
+SEND chirpCfg 0 0 0 0 0 0 0 1
+CLI> chirpCfg 0 0 0 0 0 0 0 1
+TIMEOUT (no reply)
+SEND chirpCfg 1 1 0 0 0 0 0 4
+CLI> chirpCfg 1 1 0 0 0 0 0 4
+TIMEOUT (no reply)
+SEND chirpCfg 2 2 0 0 0 0 0 2
+CLI> chirpCfg 2 2 0 0 0 0 0 2
+

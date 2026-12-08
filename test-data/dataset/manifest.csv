@@ -1,0 +1,8 @@
+﻿file,class,dist_m,subject,take,seconds,frames,avg_points,moving_frame_ratio,note
+empty_1.2m_A_t1_20261202-183805.txt,empty,1.2,A,1,60,600,10.0,0.00,
+stand_1.2m_A_t1_20261202-184108.txt,stand,1.2,A,1,60,599,4.9,0.00,
+squat_1.2m_A_t1_20261202-184354.txt,squat,1.2,A,1,60,600,5.5,0.00,
+lie_1.2m_A_t1_20261202-184604.txt,lie,1.2,A,1,60,600,11.4,0.00,
+fall_1.2m_A_t1_20261202-184846.txt,fall,1.2,A,1,40,399,8.6,0.02,
+fall_1.2m_A_t2_20261202-190406.txt,fall,1.2,A,2,50,500,7.6,0.15,walk-in wash fall
+stand_1.2m_A_t2_20261202-190636.txt,stand,1.2,A,2,45,449,6.3,0.22,walk-in wash leave

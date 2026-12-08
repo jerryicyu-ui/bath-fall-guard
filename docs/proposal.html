@@ -1,0 +1,355 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>浴室跌倒守護者 提案</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 18mm; }
+  body {
+    font-family: "Times New Roman", "PMingLiU", "新細明體", serif;
+    font-size: 11pt; line-height: 1.7; color: #111; background: #fff; margin: 0;
+    text-align: justify;
+  }
+  h1, h2, h3, .title, .caption, th { font-family: "Times New Roman", "DFKai-SB", "標楷體", serif; }
+  .cover { text-align: center; margin: 4mm 0 8mm; }
+  .cover .course { font-size: 12pt; letter-spacing: .1em; }
+  .cover .title { font-size: 24pt; font-weight: bold; margin: 5mm 0 2mm; letter-spacing: .05em; }
+  .cover .subtitle { font-size: 13pt; margin-bottom: 6mm; }
+  .meta { margin: 0 auto; border-collapse: collapse; font-size: 11pt; width: 80%; }
+  .meta td { border: none; padding: .8mm 2mm; text-align: left; vertical-align: top; }
+  .meta td:first-child { width: 20%; text-align: right; white-space: nowrap; }
+  h2 { font-size: 15pt; margin: 8mm 0 3mm; padding-bottom: 1mm; border-bottom: 1px solid #111; }
+  h3 { font-size: 12.5pt; margin: 4.5mm 0 1.5mm; }
+  p { margin: 0 0 2.5mm; text-indent: 2em; }
+  p.noindent { text-indent: 0; }
+  ol, ul { margin: 0 0 2.5mm; padding-left: 7mm; }
+  li { margin: .8mm 0; }
+  table.t { border-collapse: collapse; margin: 2mm auto 1mm; font-size: 10.5pt; width: 100%; }
+  table.t th, table.t td { border: 1px solid #555; padding: 1.2mm 2.2mm; vertical-align: middle; text-align: left; line-height: 1.5; }
+  table.t.long { break-inside: auto; }
+  .tcap { caption-side: top; margin: 3mm 0 1.5mm; break-after: avoid; }
+  table.t tr { break-inside: avoid; }
+  table.t th { background: #f0f0f0; font-weight: bold; text-align: center; }
+  table.t td.c { text-align: center; }
+  .caption { text-align: center; font-size: 10.5pt; margin: 1mm 0 4mm; }
+  .formula { text-align: center; margin: 2mm 0 3mm; font-size: 12pt; }
+  figure { margin: 3mm 0 0; text-align: center; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 10pt; }
+  .page-break { break-before: page; }
+  h2, h3, .caption { break-after: avoid; }
+  table, figure, svg { break-inside: avoid; }
+  svg text { font-family: "Times New Roman", "PMingLiU", serif; }
+  .keep { break-inside: avoid; }
+  figure { break-inside: avoid; }
+  figure.side { float: right; width: 47%; margin: 1mm 0 2mm 5mm; }
+  figure.side .caption { text-align: left; font-size: 9.5pt; margin-top: 1mm; }
+  .cover { margin-top: 38mm; }
+  .cover + .keep { margin-top: 14mm; }
+  h2 { clear: both; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="course">物聯網概論與應用　AIoT 感測器實作　Part 1 提案</div>
+  <div class="title">浴室跌倒守護者</div>
+  <div class="subtitle">以毫米波雷達實現免攝影機的跌倒偵測與警報</div>
+  <table class="meta">
+    <tr><td>組員：</td><td>余易謙（61475075H）、沈子淵（61475005H）、徐子豪（61475021H）</td></tr>
+    <tr><td>開發平台：</td><td>Ameba AMB82-MINI（僅作為運算與連網平台，不使用攝影機）</td></tr>
+    <tr><td>感測器：</td><td>TI IWR6843ISK 毫米波雷達、MMWAVEICBOOST 載板</td></tr>
+  </table>
+</div>
+
+<div class="keep">
+<div class="caption tcap">表 1　組員分工</div>
+<table class="t" style="width:92%">
+  <tr><th style="width:22%">成員</th><th style="width:22%">角色</th><th>負責內容</th></tr>
+  <tr><td>余易謙（61475075H）</td><td>韌體與感測器介接</td><td>雷達 UART 介接、點雲解析、跌倒判斷狀態機</td></tr>
+  <tr><td>沈子淵（61475005H）</td><td>網頁與整合</td><td>接線圖、板上網頁儀表板、MQTT 警報、展示影片</td></tr>
+  <tr><td>徐子豪（61475021H）</td><td>測試與文件</td><td>Datasheet 整理、資料收集與測試、報告彙整</td></tr>
+</table>
+</div>
+
+<h2 class="page-break" style="margin-top:0">一、題目動機與目標</h2>
+<p>跌倒是長者意外傷害的主要原因之一，而浴室地面濕滑，是家中最容易跌倒的地方。浴室也是最缺乏照護手段的空間：基於隱私不可能裝設攝影機，穿戴式的緊急按鈕或手環在洗澡時常被取下，長者跌倒後若無法自行起身，可能長時間無人發現。</p>
+<p>本組設計一套裝在淋浴間的跌倒偵測系統，只使用毫米波雷達感測，不拍攝任何影像。淋浴間地面最濕滑，使用者又多半赤身、不會配戴任何裝置，是最需要非接觸式偵測的地方。系統偵測到「人倒下後在淋浴間地面長時間不動」時，發出警示並通知家人；人正常沖澡、轉身、彎腰或蹲下洗腳時則不應誤報。作業範圍限定於站立淋浴的淋浴間，不考慮馬桶與洗澡椅等坐姿情境。作業中以 AMB82 板上 LED 與蜂鳴器作為現場警示，並以板上網頁與 MQTT 推播通知遠端。示範時以瑜珈墊代表淋浴間地面，跌倒一律以先蹲低再側躺的方式模擬。</p>
+
+<h2>二、系統架構與感測器選擇</h2>
+<p>系統架構如圖 1。雷達透過 UART 將點雲送給 AMB82，AMB82 扣除背景後，依區域與高度計算各點的位置與速度，再由跌倒判斷狀態機決定目前是無人、活動中、疑似跌倒或跌倒警報，並驅動警示與網路通知。AMB82 只作為運算與連網平台，攝影機模組不安裝也不啟用。</p>
+<figure>
+<svg viewBox="0 0 700 220" width="100%" style="max-height:62mm" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#111"/></marker></defs>
+  <g font-size="12" fill="#111" stroke="#111" stroke-width="1.2">
+    <rect x="10" y="75" width="140" height="56" fill="#fff"/>
+    <text x="80" y="98" text-anchor="middle" stroke="none" font-weight="bold">毫米波雷達</text>
+    <text x="80" y="117" text-anchor="middle" stroke="none" font-size="10.5">點雲 x、y、z、速度</text>
+    <rect x="190" y="20" width="160" height="56" fill="#fff"/>
+    <text x="270" y="43" text-anchor="middle" stroke="none" font-size="11">背景扣除、區域劃分</text>
+    <text x="270" y="61" text-anchor="middle" stroke="none" font-size="11">（限定淋浴間範圍）</text>
+    <rect x="190" y="130" width="160" height="56" fill="#fff"/>
+    <text x="270" y="153" text-anchor="middle" stroke="none" font-size="11">低處點數、移動點數</text>
+    <text x="270" y="171" text-anchor="middle" stroke="none" font-size="11">（每秒統計）</text>
+    <path d="M150,95 L170,95 L170,48 L188,48" fill="none" marker-end="url(#b)"/>
+    <path d="M150,111 L170,111 L170,158 L188,158" fill="none" marker-end="url(#b)"/>
+    <rect x="390" y="65" width="140" height="76" fill="#f0f0f0"/>
+    <text x="460" y="96" text-anchor="middle" stroke="none" font-weight="bold">跌倒判斷狀態機</text>
+    <text x="460" y="116" text-anchor="middle" stroke="none" font-size="10.5">（AMB82 上執行）</text>
+    <path d="M350,48 L370,48 L370,90 L388,90" fill="none" marker-end="url(#b)"/>
+    <path d="M350,158 L370,158 L370,118 L388,118" fill="none" marker-end="url(#b)"/>
+    <rect x="565" y="10" width="125" height="46" fill="#fff"/>
+    <text x="627" y="30" text-anchor="middle" stroke="none" font-size="11">LED／蜂鳴器</text>
+    <text x="627" y="46" text-anchor="middle" stroke="none" font-size="10">現場警示</text>
+    <rect x="565" y="80" width="125" height="46" fill="#fff"/>
+    <text x="627" y="100" text-anchor="middle" stroke="none" font-size="11">板上網頁</text>
+    <text x="627" y="116" text-anchor="middle" stroke="none" font-size="10">狀態與事件紀錄</text>
+    <rect x="565" y="150" width="125" height="46" fill="#fff"/>
+    <text x="627" y="170" text-anchor="middle" stroke="none" font-size="11">MQTT 推播</text>
+    <text x="627" y="186" text-anchor="middle" stroke="none" font-size="10">通知家人</text>
+    <path d="M530,103 L548,103 L548,33 L563,33" fill="none" marker-end="url(#b)"/>
+    <line x1="530" y1="103" x2="563" y2="103" marker-end="url(#b)"/>
+    <path d="M548,103 L548,173 L563,173" fill="none" marker-end="url(#b)"/>
+  </g>
+</svg>
+<figcaption class="caption">圖 1　系統架構</figcaption>
+</figure>
+
+<p>選擇毫米波雷達的理由有三點。第一是隱私：雷達輸出的只是反射點的座標與速度，看不出人的外貌，適合裝在浴室。第二是不受環境影響：雷達自己發射訊號，不需要光線，也不受水氣與霧氣干擾，使用者不必配戴任何裝置。第三是雷達能量測位置與速度，可以分辨人在地板上還是在高處、正在移動還是靜止不動，這正是判斷跌倒所需的資訊。IWR6843 晶片內建 DSP 與硬體加速器，訊號處理都在雷達上完成，AMB82 只需解析點雲並執行判斷，其餘運算資源可用於網頁與 MQTT。實驗室現有 IWR6843ISK 與 MMWAVEICBOOST 載板，雷達內也已有 TI 的 Out-of-Box Demo 韌體。圖 2 為組裝後的照片，各硬體以紅色箭頭標示。</p>
+<figure>
+  <img src="images/setup_mount_labeled.jpg" alt="雷達與 AMB82 實際組裝照片" style="max-width:70%;max-height:112mm;border:1px solid #555">
+<figcaption class="caption">圖 2　實際組裝：IWR6843ISK 疊在 MMWAVEICBOOST 上，轉向 90° 以腳架固定於離地約 0.6 m；左側為 AMB82-MINI，以杜邦線經麵包板連接</figcaption>
+</figure>
+
+
+<h2>三、感測器介紹</h2>
+<h3>3.1 量測原理</h3>
+<p>IWR6843 是 FMCW（調頻連續波）雷達。雷達發射頻率隨時間線性上升的訊號（chirp），反射回來的訊號與正在發射的訊號之間會產生頻率差，此頻率差與目標距離成正比。距離解析度由頻寬 B 決定：</p>
+<div class="formula">距離解析度 ＝ c ／ 2B ＝ 3×10⁸ ／（2 × 4×10⁹）＝ 3.75 cm</div>
+<p>上式以 4 GHz 全頻寬計算，實際值依設定檔使用的頻寬而定。在連續多個 chirp 之間，移動物體的反射訊號相位會改變（都卜勒效應），由相位變化可算出朝向雷達方向的徑向速度。本組目前的設定速度解析度約 0.13 m/s、最大可量測速度約 1 m/s，人倒下的動作若超過此速度，數值會折返，但仍會被偵測為移動點。同一個反射訊號到達不同接收天線的相位差可換算成角度，距離與角度合併後即得到每個點的 x、y、z 座標。</p>
+
+<h3>3.2 規格</h3>
+<table class="t long"><caption class="caption tcap">表 2　IWR6843ISK 規格</caption>
+  <thead><tr><th style="width:24%">項目</th><th>規格</th><th style="width:24%">來源</th></tr></thead>
+  <tr><td>頻段／頻寬</td><td>60–64 GHz，4 GHz 連續頻寬（FMCW）</td><td>TI 產品頁、SWRU546E</td></tr>
+  <tr><td>天線</td><td>3 發射 × 4 接收，共 12 個虛擬通道；水平方向視野較寬，垂直方向較窄</td><td>TI 產品頁、本組實測</td></tr>
+  <tr><td>處理器</td><td>Arm Cortex-R4F 200 MHz、C674x DSP 600 MHz、雷達硬體加速器</td><td>TI 產品頁</td></tr>
+  <tr><td>對外介面</td><td>UART ×2、SPI ×2、I²C、CAN-FD、LVDS</td><td>TI 產品頁</td></tr>
+  <tr><td>I/O 電壓</td><td>3.3 V／1.8 V；本組直接接 AMB82 的 3.3 V UART，雙向通訊正常</td><td>TI 產品頁、本組實測</td></tr>
+  <tr><td>使用安全距離</td><td>依 EN 62311 射頻暴露測試，運作時與使用者保持 20 cm 以上</td><td>SWRU546E §3.1.1</td></tr>
+  <tr><td>雷達韌體</td><td>mmWave SDK 03.06.00.00 Out-of-Box Demo，晶片 IWR68XX ES 2.0</td><td>以 CLI <code>version</code> 指令讀出</td></tr>
+</table>
+
+<h3>3.3 輸出資料格式</h3>
+<p>Out-of-Box Demo 使用兩個 UART。CLI UART（115200 baud）接收設定指令，設定檔逐行送出，每行回覆 <code>Done</code>，最後以 <code>sensorStart</code> 啟動。Data UART（921600 baud）每一幀以 magic word <code>02 01 04 03 06 05 08 07</code> 開頭，接著是幀標頭與多個 TLV（類型、長度、內容）區塊。本作業使用 TLV 類型 1「偵測點」，每個點包含 x、y、z 與速度，各為一個 32 位元浮點數。</p>
+
+<h2>四、硬體接線與安裝</h2>
+<p>IWR6843ISK 單獨使用時，UART 經板上的 CP2105 轉成 USB 送到電腦，板上沒有可以接線的 UART 腳位。因此本組將 ISK 透過兩個 60-pin 連接器疊到 MMWAVEICBOOST 載板上，由載板的 LaunchPad 排針 J5、J6 引出 UART，再以杜邦線接到 AMB82，接線如圖 3 與表 3。腳位依 TI 手冊 SWRU546E 的 Table 2-4、2-5，以及 AmebaPro2 SDK 的 <code>variant.h</code> 查得。</p>
+<p>在電壓方面，AMB82 的 GPIO 為 3.3 V，IWR6843 的 I/O 則支援 3.3 V 與 1.8 V；手冊註明同一介面上的 PGOOD 訊號為 3.3 V，因此推測 UART 也是 3.3 V。實際直接連接後，雷達接受了 AMB82 送出的全部設定，AMB82 也正確收到雷達的回覆與點雲，不需加裝電位轉換（實際電壓值尚未以三用電表量測）。供電方面，雷達由 ICBOOST 的 DC 插孔接 5 V 變壓器，AMB82 由 USB 供電，兩邊只共地。ISK 疊上 ICBOOST 後，需依表 4 設定指撥開關與 SOP 跳線，UART 才會改走排針，雷達也才會在開機時執行 Out-of-Box Demo；系統由 AMB82 在開機時自動送出雷達設定檔，運作時不需要電腦。</p>
+<figure>
+<svg viewBox="0 0 700 360" width="100%" style="max-height:72mm" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#111"/></marker></defs>
+  <g font-size="12" fill="#111" stroke="#111" stroke-width="1.2">
+    <rect x="20" y="20" width="230" height="290" fill="#f0f0f0"/>
+    <text x="135" y="42" text-anchor="middle" stroke="none" font-weight="bold">MMWAVEICBOOST 載板</text>
+    <rect x="45" y="55" width="180" height="58" fill="#fff"/>
+    <text x="135" y="78" text-anchor="middle" stroke="none" font-weight="bold">IWR6843ISK 雷達</text>
+    <text x="135" y="97" text-anchor="middle" stroke="none" font-size="10.5">經 60-pin 連接器疊在載板上</text>
+    <rect x="150" y="130" width="100" height="160" fill="#fff"/>
+    <text x="200" y="148" text-anchor="middle" stroke="none" font-size="11" font-weight="bold">J5 / J6 排針</text>
+    <text x="160" y="176" stroke="none" font-size="11">J5.5 RS232 TX</text>
+    <text x="160" y="206" stroke="none" font-size="11">J5.7 RS232 RX</text>
+    <text x="160" y="236" stroke="none" font-size="11">J6.9 MSS Logger</text>
+    <text x="160" y="266" stroke="none" font-size="11">J5.4 GND</text>
+    <rect x="35" y="230" width="95" height="55" fill="#fff"/>
+    <text x="82" y="252" text-anchor="middle" stroke="none" font-size="11">DC 插孔</text>
+    <text x="82" y="270" text-anchor="middle" stroke="none" font-size="11">5 V 變壓器</text>
+    <rect x="450" y="20" width="230" height="290" fill="#f0f0f0"/>
+    <text x="565" y="42" text-anchor="middle" stroke="none" font-weight="bold">Ameba AMB82-MINI</text>
+    <rect x="450" y="130" width="105" height="160" fill="#fff"/>
+    <text x="502" y="148" text-anchor="middle" stroke="none" font-size="11" font-weight="bold">GPIO 排針</text>
+    <text x="460" y="176" stroke="none" font-size="11">D22 Serial1 RX</text>
+    <text x="460" y="206" stroke="none" font-size="11">D21 Serial1 TX</text>
+    <text x="460" y="236" stroke="none" font-size="11">D18 Serial2 RX</text>
+    <text x="460" y="266" stroke="none" font-size="11">GND</text>
+    <rect x="575" y="60" width="90" height="60" fill="#fff"/>
+    <text x="620" y="82" text-anchor="middle" stroke="none" font-size="11">LED_G：正常</text>
+    <text x="620" y="102" text-anchor="middle" stroke="none" font-size="11">LED_B：警報</text>
+    <rect x="575" y="140" width="90" height="60" fill="#fff"/>
+    <text x="620" y="164" text-anchor="middle" stroke="none" font-size="11">蜂鳴器</text>
+    <text x="620" y="182" text-anchor="middle" stroke="none" font-size="10">（Part 2 加裝）</text>
+    <rect x="575" y="220" width="90" height="65" fill="#fff"/>
+    <text x="620" y="242" text-anchor="middle" stroke="none" font-size="11">USB 供電</text>
+    <text x="620" y="260" text-anchor="middle" stroke="none" font-size="10">Wi-Fi：網頁、</text>
+    <text x="620" y="275" text-anchor="middle" stroke="none" font-size="10">MQTT</text>
+    <line x1="250" y1="172" x2="448" y2="172" stroke-width="1.8" marker-end="url(#a)"/>
+    <line x1="450" y1="202" x2="252" y2="202" stroke-width="1.8" stroke-dasharray="6 3" marker-end="url(#a)"/>
+    <line x1="250" y1="232" x2="448" y2="232" stroke-width="1.8" marker-end="url(#a)"/>
+    <line x1="250" y1="262" x2="450" y2="262" stroke-width="2.6"/>
+    <text x="350" y="166" text-anchor="middle" stroke="none" font-size="10.5">CLI 回應　115200</text>
+    <text x="350" y="196" text-anchor="middle" stroke="none" font-size="10.5">雷達設定檔　115200</text>
+    <text x="350" y="226" text-anchor="middle" stroke="none" font-size="10.5">點雲 TLV　921600</text>
+    <text x="350" y="256" text-anchor="middle" stroke="none" font-size="10.5">共地</text>
+    <text x="350" y="340" text-anchor="middle" stroke="none" font-size="10.5">兩板的 5 V、3V3 不互接，各自供電</text>
+  </g>
+</svg>
+<figcaption class="caption">圖 3　雷達與 AMB82-MINI 接線圖</figcaption>
+</figure>
+
+<div class="keep">
+<div class="caption tcap">表 3　腳位對應</div>
+<table class="t">
+  <tr><th>ICBOOST 腳位</th><th>訊號（方向以雷達為準）</th><th>AMB82 腳位</th><th>AMB82 介面</th><th>速率</th></tr>
+  <tr><td class="c">J5.5</td><td>RS232 TX（雷達送出 CLI 回應）</td><td class="c">D22</td><td class="c">Serial1 RX</td><td class="c">115200</td></tr>
+  <tr><td class="c">J5.7</td><td>RS232 RX（雷達接收設定）</td><td class="c">D21</td><td class="c">Serial1 TX</td><td class="c">115200</td></tr>
+  <tr><td class="c">J6.9</td><td>MSS Logger（雷達送出點雲）</td><td class="c">D18</td><td class="c">Serial2 RX</td><td class="c">921600</td></tr>
+  <tr><td class="c">J5.4</td><td>GND</td><td class="c">GND</td><td class="c">共地</td><td class="c">—</td></tr>
+</table>
+</div>
+
+<div class="keep">
+<div class="caption tcap">表 4　開關與跳線設定（SWRU546E Table 2-1、2-9、3-5）</div>
+<table class="t">
+  <tr><th style="width:26%">位置</th><th>設定</th><th style="width:26%">作用</th></tr>
+  <tr><td>IWR6843ISK S1</td><td>S1.1–S1.4 OFF，S1.5 ON</td><td>MMWAVEICBOOST 模式</td></tr>
+  <tr><td>MMWAVEICBOOST S1</td><td>S1.12 ON、11 OFF、10 OFF、9 ON、8 ON、7 OFF、6 OFF、5 OFF、4 ON、3 OFF、2 ON、1 OFF</td><td>UART 改走 40-pin 排針</td></tr>
+  <tr><td>MMWAVEICBOOST SOP 跳線</td><td>P6（SOP0）插跳線帽，P5、P4 不插</td><td>SOP = 001，功能模式開機</td></tr>
+</table>
+</div>
+
+<p>安裝方式對偵測躺在地上的人影響很大。ISK 天線在水平方向的視野較寬、垂直方向較窄，本組實測發現，雷達以一般方向擺放（離地 0.6 m，水平朝前）時，人躺在 1.2 m 外的墊子上 30 秒，地面附近只出現 1 個點；將雷達板轉 90° 擺放，讓視野較寬的方向朝向上下後，同樣的躺姿可穩定偵測到（見第七節）。因此本系統採用轉向 90° 的安裝方式，雷達離地約 0.6 m，朝向浴室地板中央。實際浴室中雷達應裝在防水外殼內或浴室門外牆面，此部分在 Part 2 說明。</p>
+
+<h2>五、跌倒判斷規則</h2>
+<p>判斷分為兩個步驟。首先，系統啟動、淋浴間無人時記錄背景點（牆面、置物架、門框等固定物體），之後只處理背景以外的點，並將偵測範圍限定在淋浴間地面，如圖 4。接著，AMB82 每秒統計淋浴間內低處的點數與移動點數，交由圖 5 的狀態機判斷。</p>
+<figure>
+<svg viewBox="0 0 700 230" width="100%" style="max-height:54mm" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="z" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#111"/></marker></defs>
+  <g font-size="12" fill="#111" stroke="#111" stroke-width="1.2">
+    <rect x="250" y="20" width="300" height="190" fill="#fff" stroke-width="2"/>
+    <text x="400" y="40" text-anchor="middle" stroke="none" font-size="11">淋浴間俯視圖（示意）</text>
+    <circle cx="520" cy="60" r="12" fill="#fff"/>
+    <text x="520" y="88" text-anchor="middle" stroke="none" font-size="10">蓮蓬頭</text>
+    <rect x="275" y="65" width="220" height="125" fill="#f0f0f0" stroke-dasharray="5 3"/>
+    <text x="385" y="122" text-anchor="middle" stroke="none" font-weight="bold">偵測範圍</text>
+    <text x="385" y="140" text-anchor="middle" stroke="none" font-size="10">淋浴間地面</text>
+    <line x1="250" y1="150" x2="250" y2="210" stroke="#fff" stroke-width="4"/>
+    <text x="232" y="200" text-anchor="end" stroke="none" font-size="10">入口</text>
+    <rect x="120" y="60" width="60" height="40" fill="#111"/>
+    <text x="150" y="118" text-anchor="middle" stroke="none" font-size="10.5">雷達（防水外殼）</text>
+    <text x="150" y="133" text-anchor="middle" stroke="none" font-size="10">離地約 0.6 m</text>
+    <line x1="180" y1="80" x2="275" y2="66" stroke-dasharray="3 3"/>
+    <line x1="180" y1="80" x2="275" y2="190" stroke-dasharray="3 3"/>
+    <line x1="180" y1="80" x2="240" y2="100" marker-end="url(#z)"/>
+  </g>
+</svg>
+<figcaption class="caption">圖 4　淋浴間安裝位置與偵測範圍（示意圖）</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 700 220" width="100%" style="max-height:54mm" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="s" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#111"/></marker></defs>
+  <g font-size="12" fill="#111" stroke="#111" stroke-width="1.2">
+    <rect x="10" y="80" width="110" height="56" rx="26" fill="#fff"/>
+    <text x="65" y="113" text-anchor="middle" stroke="none" font-weight="bold">無人</text>
+    <rect x="190" y="80" width="120" height="56" rx="26" fill="#fff"/>
+    <text x="250" y="104" text-anchor="middle" stroke="none" font-weight="bold">活動中</text>
+    <text x="250" y="122" text-anchor="middle" stroke="none" font-size="10">沖澡、轉身、蹲下</text>
+    <rect x="390" y="80" width="120" height="56" rx="26" fill="#f0f0f0"/>
+    <text x="450" y="104" text-anchor="middle" stroke="none" font-weight="bold">疑似跌倒</text>
+    <text x="450" y="122" text-anchor="middle" stroke="none" font-size="10">開始計時</text>
+    <rect x="575" y="80" width="115" height="56" rx="26" fill="#f0f0f0" stroke-width="2.2"/>
+    <text x="632" y="104" text-anchor="middle" stroke="none" font-weight="bold">跌倒警報</text>
+    <text x="632" y="122" text-anchor="middle" stroke="none" font-size="10">LED、蜂鳴器、MQTT</text>
+    <path d="M120,100 L188,100" fill="none" marker-end="url(#s)"/>
+    <text x="154" y="92" text-anchor="middle" stroke="none" font-size="10">有人進入</text>
+    <path d="M188,118 L122,118" fill="none" stroke-dasharray="5 3" marker-end="url(#s)"/>
+    <text x="154" y="134" text-anchor="middle" stroke="none" font-size="10">只剩背景</text>
+    <path d="M310,100 L388,100" fill="none" marker-end="url(#s)"/>
+    <text x="349" y="70" text-anchor="middle" stroke="none" font-size="10">一陣動作後，</text>
+    <text x="349" y="84" text-anchor="middle" stroke="none" font-size="10">地面低處靜止</text>
+    <path d="M388,118 L312,118" fill="none" stroke-dasharray="5 3" marker-end="url(#s)"/>
+    <text x="349" y="134" text-anchor="middle" stroke="none" font-size="10">再次活動</text>
+    <path d="M510,108 L573,108" fill="none" marker-end="url(#s)"/>
+    <text x="541" y="98" text-anchor="middle" stroke="none" font-size="10">持續 T 秒</text>
+    <path d="M632,136 C632,200 250,200 250,138" fill="none" stroke-dasharray="5 3" marker-end="url(#s)"/>
+    <text x="440" y="195" text-anchor="middle" stroke="none" font-size="10">人起身並恢復活動，或於網頁按下解除</text>
+  </g>
+</svg>
+<figcaption class="caption">圖 5　跌倒判斷狀態機</figcaption>
+</figure>
+
+<div class="keep">
+<div class="caption tcap">表 5　狀態與判斷條件</div>
+<table class="t">
+  <tr><th style="width:14%">狀態</th><th style="width:46%">進入條件</th><th>系統動作</th></tr>
+  <tr><td class="c">無人</td><td>只剩背景點</td><td>LED 全暗</td></tr>
+  <tr><td class="c">活動中</td><td>出現背景以外的點，且有移動點或高處的點</td><td>LED_G 亮，記錄進出時間</td></tr>
+  <tr><td class="c">疑似跌倒</td><td>出現一陣移動點（每秒移動點數超過門檻）後，淋浴間地面出現低處點，且之後沒有移動點與高處的點</td><td>開始計時；期間再次出現活動即回到活動中</td></tr>
+  <tr><td class="c">跌倒警報</td><td>疑似跌倒持續 T 秒（展示 10 秒，實際建議 30–60 秒）</td><td>LED_B 閃爍、蜂鳴器響、網頁顯示警報並發布 MQTT</td></tr>
+</table>
+</div>
+<p>單看動作快慢無法判斷跌倒：本組實測中，走路的最大速度（0.97 m/s）甚至比模擬跌倒（0.84 m/s）還快。真正可區分的是「動作之後的狀態」：走路後仍持續移動，蹲下洗腳時仍有手部動作，跌倒後則在地面上完全靜止。因此規則採用「一陣動作，接著地面低處長時間靜止」的先後順序。低處點數與移動點數的門檻、時間 T，將在 Part 2 依收集的資料決定。時間允許時，本組也會以收集的點雲資料訓練站、蹲、躺的小型分類模型，在 AMB82 上執行，以減少蹲姿造成的誤報。</p>
+
+<h2>六、測試計畫</h2>
+<p>作業要求至少三種測試條件，本組設計六項，如表 6。所有跌倒均以先蹲低、再側躺到瑜珈墊上的方式模擬，不做真實摔倒；測試時警報時間 T 使用 10 秒。</p>
+<table class="t long"><caption class="caption tcap">表 6　測試計畫</caption>
+  <thead><tr><th style="width:6%">編號</th><th style="width:27%">測試條件</th><th style="width:16%">預期反應</th><th style="width:25%">成功標準</th><th>記錄方式</th></tr></thead>
+  <tr><td class="c">T1</td><td>於地板區模擬跌倒並躺著不動</td><td>跌倒警報</td><td>10 次中 ≥ 9 次於 T + 5 秒內警報</td><td>錄影對照事件時間戳記</td></tr>
+  <tr><td class="c">T2</td><td>模擬跌倒後於 T 秒內自行起身</td><td>不警報</td><td>10 次中 ≥ 9 次未警報</td><td>事件時間戳記</td></tr>
+  <tr><td class="c">T3</td><td>蹲下模擬洗腳 1 分鐘後站起</td><td>不警報</td><td>10 次中誤報 ≤ 1 次</td><td>狀態紀錄</td></tr>
+  <tr><td class="c">T4</td><td>模擬沖澡：站立、轉身、抬腳、彎腰各 1 分鐘</td><td>不警報</td><td>各 10 次，誤報 ≤ 1 次</td><td>狀態紀錄</td></tr>
+  <tr><td class="c">T5</td><td>淋浴間無人 10 分鐘，其中 2 分鐘開啟水流</td><td>保持無人</td><td>誤報 0 次</td><td>狀態紀錄</td></tr>
+  <tr><td class="c">T6</td><td>於不同距離（1.2、1.8 m）與不同躺姿（側躺、仰躺）重複 T1</td><td>跌倒警報</td><td>記錄各情況的偵測率</td><td>比較偵測範圍限制</td></tr>
+</table>
+<p>T5 的水流測試會讓雷達與電路板遠離水花，必要時改用噴霧瓶在偵測範圍內噴水模擬。延伸測試（時間允許時）：實際淋浴時的誤報情形、兩人同時在淋浴間。</p>
+
+<h2>七、Part 1 驗證結果</h2>
+<p>為確認設計可行，本組在 Part 1 已完成雷達與 AMB82 的實際連線，並做了跌倒偵測的初步測試，結果如表 7。連線過程中排除了兩個問題：一是 ISK 疊上 ICBOOST 後，開機模式改由載板上的 SOP 跳線決定，P6 未插跳線帽時雷達不會執行程式；二是 SDK 3.6 的 Demo 要求設定檔必須包含 <code>bpmCfg</code> 指令，本組以雷達的 <code>help</code> 指令列出支援的指令後比對得知。</p>
+<table class="t long"><caption class="caption tcap">表 7　Part 1 驗證結果（初步項目各測一次）</caption>
+  <thead><tr><th style="width:22%">項目</th><th style="width:10%">結果</th><th>說明</th></tr></thead>
+  <tr><td>雷達韌體確認</td><td class="c">完成</td><td>以 CLI <code>version</code> 指令讀到 SDK 03.06.00.00，確認內建 Out-of-Box Demo</td></tr>
+  <tr><td>序列埠迴路測試</td><td class="c">完成</td><td>D21 與 D22 短接，送出的每一行皆完整收回，確認 AMB82 Serial1 收發正常</td></tr>
+  <tr><td>雷達與 AMB82 連線</td><td class="c">完成</td><td>AMB82 開機自動送出設定檔，31 行全部回覆 <code>Done</code>；Serial2 以 921600 baud 連續接收 75 秒，共 631 幀，掉幀 0、錯誤封包 0</td></tr>
+  <tr><td>點雲座標解析</td><td class="c">完成</td><td>解析 TLV 類型 1，取得每點 x、y、z 與速度，並可依區域過濾</td></tr>
+  <tr><td>安裝方向比較</td><td class="c">初步</td><td>雷達水平擺放時，躺在墊子上 30 秒，地面附近僅 1 個點；轉向 90° 後可穩定偵測躺姿</td></tr>
+  <tr><td>躺地偵測</td><td class="c">初步</td><td>轉向 90° 安裝，墊子距雷達 1.2 m：在距雷達 0.7–2.6 m、扣除固定背景後，無人 20 秒僅 2 個點；躺著 9 秒約 220 個點，且移動點為 0</td></tr>
+  <tr><td>動作與靜止</td><td class="c">初步</td><td>移動點數：走動 10 秒 426 點、站立 10 秒 238 點、模擬倒下過程約 6 秒 93 點、躺著 9 秒 0 點</td></tr>
+</table>
+<p>初步測試顯示，轉向安裝後雷達能分辨「地板上有人躺著」與「無人」，倒下的動作與倒下後的靜止也都能觀察到。但測試中坐在椅子上與躺在地上的點仰角分布相近，表示身體位置較低時單靠高度不易區分；淋浴間雖不考慮坐姿，蹲下洗腳時也有相同問題，因此本系統加上「之後是否完全靜止」的時間條件，並在 Part 2 以測試 T3 驗證蹲姿的誤報率。測試程式與原始紀錄存放於專案的 <code>radar_link</code>、<code>radar_zone</code> 與 <code>test-data</code> 資料夾。</p>
+
+<h2>八、材料與工作規劃</h2>
+<table class="t long"><caption class="caption tcap">表 8　材料清單</caption>
+  <thead><tr><th>項目</th><th style="width:12%">數量</th><th>用途</th></tr></thead>
+  <tr><td>Ameba AMB82-MINI 開發板</td><td class="c">1</td><td>運算、Wi-Fi、網頁、MQTT（不使用攝影機）</td></tr>
+  <tr><td>TI IWR6843ISK 毫米波雷達</td><td class="c">1</td><td>感測器</td></tr>
+  <tr><td>TI MMWAVEICBOOST 載板</td><td class="c">1</td><td>將雷達 UART 引出到排針</td></tr>
+  <tr><td>5 V 變壓器</td><td class="c">1</td><td>雷達與載板供電</td></tr>
+  <tr><td>杜邦線（公對公）、麵包板</td><td class="c">若干、1 片</td><td>雷達、蜂鳴器與 AMB82 的接線</td></tr>
+  <tr><td>跳線帽（2.54 mm）</td><td class="c">1</td><td>ICBOOST P6（SOP0）</td></tr>
+  <tr><td>3.3 V 蜂鳴器模組</td><td class="c">1</td><td>現場警示</td></tr>
+  <tr><td>瑜珈墊</td><td class="c">1</td><td>代表淋浴間地面，模擬跌倒用</td></tr>
+  <tr><td>USB 傳輸線、筆電</td><td class="c">各 1</td><td>AMB82 供電、燒錄、資料紀錄</td></tr>
+</table>
+
+<div class="keep">
+<div class="caption tcap">表 9　工作規劃</div>
+<table class="t">
+  <tr><th style="width:14%">階段</th><th>工作項目</th></tr>
+  <tr><td class="c">Part 1</td><td>感測器選型、規格研究、接線與連線驗證、安裝方向與躺地偵測初步測試、判斷規則與測試計畫（本文件）</td></tr>
+  <tr><td class="c">Part 2</td><td>背景記錄與區域劃分、跌倒狀態機與門檻調整、蜂鳴器、資料收集與站蹲躺分類模型、執行測試 T1–T6</td></tr>
+  <tr><td class="c">Part 3</td><td>網頁儀表板、MQTT 推播、成果報告、GitHub、2–3 分鐘展示影片</td></tr>
+</table>
+</div>
+
+<p>加分項目方面，本組規劃以收集的雷達點雲資料訓練站、蹲、躺的小型分類模型，於 AMB82 上執行（整合 AI 模型）；在 AMB82 上架設網頁，顯示目前狀態、點雲側視圖、跌倒事件紀錄與警報解除按鈕（Web Dashboard）；跌倒警報時發布到 MQTT broker，供家人手機接收（MQTT）。</p>
+
+<h2>九、參考資料與 AI 使用說明</h2>
+<ol>
+  <li>Texas Instruments, <i>xWR6843 Evaluation Module (xWR6843ISK, MMWAVEICBOOST) User's Guide</i>, SWRU546E, 2022.</li>
+  <li>Texas Instruments, IWR6843 產品頁，ti.com/product/IWR6843.</li>
+  <li>Texas Instruments, mmWave SDK 3.6 Out-of-Box Demo 與 Radar Toolbox 文件。</li>
+  <li>Realtek, AmebaPro2 Arduino SDK 4.1.1（AMB82-MINI 腳位定義 <code>variant.h</code>）。</li>
+</ol>
+<p>本組使用生成式 AI（Claude）協助查詢與整理 TI 手冊的腳位與開關設定、撰寫連線與點雲測試程式、分析測試資料及撰寫本提案初稿。題目、應用情境與測試設計由本組討論決定；程式皆經本組實際接線、燒錄到 AMB82 並與雷達連線測試，第七節的數據為實際紀錄。</p>
+
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>浴室跌倒守護者 Dashboard</title>
+<!--
+  浴室跌倒守護者：Web Dashboard
+  AMB82（fall_guard 韌體）透過 MQTT 發布狀態 → 本頁以 MQTT over WebSocket 訂閱並即時顯示。
+    broker：wss://broker.emqx.io:8084/mqtt
+    topic ：bathguard/<裝置ID>/status（retained）、bathguard/<裝置ID>/event
+  直接用瀏覽器開啟本檔即可（電腦或手機），不需要伺服器。
+-->
+<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<style>
+  :root {
+    --bg: #0b1220; --card: #131c2e; --border: #22304a; --text: #e5e7eb; --muted: #8b95a7; --grid: #1e293b;
+    --empty: #475569; --active: #16a34a; --suspect: #f59e0b; --alarm: #ef4444;
+    --floor: #60a5fa; --high: #4ade80; --move: #f87171;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 32px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .conn { display: flex; gap: 14px; font-size: 13px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--empty); margin-right: 6px; vertical-align: 1px; }
+  .ok .dot { background: #4ade80; } .warn .dot { background: var(--suspect); } .bad .dot { background: var(--alarm); }
+
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-top: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card h2 small { color: var(--muted); font-weight: normal; font-size: 12px; }
+
+  .state { border-radius: 18px; padding: 18px 22px; min-height: 176px; color: #fff; background: var(--empty);
+           display: flex; flex-direction: column; justify-content: space-between; transition: background .3s; }
+  .state .top { display: flex; justify-content: space-between; font-size: 13px; opacity: .9; }
+  .state .name { font-size: 52px; font-weight: 700; line-height: 1.1; margin: 6px 0; }
+  .state .hint { font-size: 15px; }
+  .state.SUSPECT { background: var(--suspect); color: #111827; }
+  .state.ACTIVE { background: var(--active); }
+  .state.ALARM { background: var(--alarm); animation: blink 1s steps(2, start) infinite; }
+  .state.OFFLINE { background: #334155; }
+  @keyframes blink { 50% { background: #991b1b; } }
+
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .metric { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
+  .metric .label { color: var(--muted); font-size: 12px; }
+  .metric .val { font-size: 26px; font-weight: 700; }
+  .bar { height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 3px; transition: width .3s; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .val { font-size: 18px; font-weight: 700; }
+
+  canvas { width: 100%; height: 190px; display: block; }
+  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+  .legend b { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
+
+  .log { list-style: none; margin: 0; padding: 0; max-height: 290px; overflow-y: auto; }
+  .log li { display: flex; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  .log li:last-child { border-bottom: 0; }
+  .log time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 66px; }
+  .tag { padding: 0 8px; border-radius: 999px; font-size: 12px; color: #fff; }
+  .tag.EMPTY { background: var(--empty); } .tag.ACTIVE { background: var(--active); }
+  .tag.SUSPECT { background: var(--suspect); color: #111827; } .tag.ALARM { background: var(--alarm); }
+  .empty-log { color: var(--muted); font-size: 13px; padding: 8px 2px; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+  button, input { font: inherit; border-radius: 10px; border: 1px solid var(--border); background: #1e293b; color: var(--text); padding: 7px 12px; }
+  button { cursor: pointer; } button:hover { background: #273449; }
+  button.on { background: #14532d; border-color: #166534; }
+  input { width: 160px; }
+  .foot { color: var(--muted); font-size: 12px; margin-top: 12px; }
+
+  .banner { display: none; margin-top: 14px; padding: 12px 16px; border-radius: 14px; background: #7f1d1d; border: 1px solid #b91c1c; font-weight: 700; }
+  .banner.show { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>浴室跌倒守護者</h1>
+      <div class="sub">毫米波雷達 · 不使用攝影機 · AMB82 邊緣運算 · MQTT 即時監看</div>
+    </div>
+    <div class="conn">
+      <span id="mqttConn" class="warn"><span class="dot"></span>MQTT 連線中…</span>
+      <span id="devConn" class="warn"><span class="dot"></span>等待裝置資料</span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner">⚠ 偵測到跌倒！請立即前往浴室查看</div>
+
+  <div class="grid">
+    <div>
+      <div id="state" class="state OFFLINE">
+        <div class="top"><span>目前狀態</span><span id="since">—</span></div>
+        <div class="name" id="stateName">等待資料</div>
+        <div class="hint" id="stateHint">尚未收到 AMB82 的資料</div>
+      </div>
+      <div class="metrics" style="margin-top:10px">
+        <div class="metric"><div class="label">地面點 / 幀</div><div class="val" id="mFloor" style="color:var(--floor)">—</div><div class="bar"><i id="bFloor" style="background:var(--floor)"></i></div></div>
+        <div class="metric"><div class="label">高處點 / 幀</div><div class="val" id="mHigh" style="color:var(--high)">—</div><div class="bar"><i id="bHigh" style="background:var(--high)"></i></div></div>
+        <div class="metric"><div class="label">移動點 / 秒</div><div class="val" id="mMove" style="color:var(--move)">—</div><div class="bar"><i id="bMove" style="background:var(--move)"></i></div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="label">累計警報</div><div class="val" id="sAlarms">—</div></div>
+        <div class="stat"><div class="label">裝置運作時間</div><div class="val" id="sUptime">—</div></div>
+        <div class="stat"><div class="label">最後更新</div><div class="val" id="sLast">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>事件紀錄 <small id="logCount"></small></h2>
+      <ul class="log" id="log"><li class="empty-log">尚無事件</li></ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>最近 2 分鐘
+      <span class="legend"><span><b style="background:var(--floor)"></b>地面點</span><span><b style="background:var(--high)"></b>高處點</span><span><b style="background:var(--move)"></b>移動點</span></span>
+    </h2>
+    <canvas id="chart"></canvas>
+  </div>
+
+  <div class="controls">
+    <button id="soundBtn">🔔 啟用警報聲</button>
+    <button id="notifyBtn">📱 啟用瀏覽器通知</button>
+    <span style="color:var(--muted);font-size:13px;margin-left:8px">裝置 ID</span>
+    <input id="devId" spellcheck="false">
+    <button id="applyBtn">套用</button>
+  </div>
+  <div class="foot">Broker：<span id="brokerTxt"></span>　Topic：<span id="topicTxt"></span></div>
+</div>
+
+<script>
+const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+const DEFAULT_DEVICE = 'itilab-bfg01';          // 與 fall_guard.ino 的 DEVICE_ID 相同
+const NAMES = { EMPTY: '無人', ACTIVE: '活動中', SUSPECT: '疑似跌倒', ALARM: '跌倒警報' };
+const HINTS = { EMPTY: '淋浴區沒有人', ACTIVE: '偵測到有人在活動', SUSPECT: '偵測到倒地，確認中…', ALARM: '有人倒地未起身，請立即查看' };
+const COLORS = { EMPTY: '#475569', ACTIVE: '#16a34a', SUSPECT: '#f59e0b', ALARM: '#ef4444' };
+const HIST_SEC = 120;
+
+const $ = id => document.getElementById(id);
+let deviceId = DEFAULT_DEVICE;
+try { deviceId = localStorage.getItem('bfg-device') || DEFAULT_DEVICE; } catch (e) {}
+$('devId').value = deviceId;
+$('brokerTxt').textContent = BROKER;
+
+let client = null, lastMsg = 0, curState = null, stateSince = 0, soundOn = false, audioCtx = null;
+const hist = [];      // {t, floor, high, move, state}
+const events = [];
+
+function setConn(el, cls, text) { el.className = cls; el.innerHTML = '<span class="dot"></span>' + text; }
+
+function connect() {
+  if (client) { client.end(true); }
+  const base = `bathguard/${deviceId}`;
+  $('topicTxt').textContent = `${base}/status、${base}/event`;
+  setConn($('mqttConn'), 'warn', 'MQTT 連線中…');
+  client = mqtt.connect(BROKER, { clientId: 'dash-' + Math.random().toString(16).slice(2, 10), reconnectPeriod: 3000, connectTimeout: 8000 });
+  client.on('connect', () => { setConn($('mqttConn'), 'ok', 'MQTT 已連線'); client.subscribe([`${base}/status`, `${base}/event`]); });
+  client.on('reconnect', () => setConn($('mqttConn'), 'warn', 'MQTT 重新連線中…'));
+  client.on('offline', () => setConn($('mqttConn'), 'bad', 'MQTT 離線'));
+  client.on('error', () => setConn($('mqttConn'), 'bad', 'MQTT 連線錯誤'));
+  client.on('message', (topic, buf) => {
+    let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+    if (topic.endsWith('/status')) onStatus(d); else onEvent(d);
+  });
+}
+
+function onStatus(d) {
+  lastMsg = Date.now();
+  const st = d.state;
+  if (st !== curState) { curState = st; stateSince = Date.now(); }
+  const floor = d.floor / 100, high = d.high / 100, move = d.move;
+  hist.push({ t: Date.now(), floor, high, move, state: st });
+  while (hist.length && hist[0].t < Date.now() - HIST_SEC * 1000) hist.shift();
+  $('mFloor').textContent = floor.toFixed(2);
+  $('mHigh').textContent = high.toFixed(2);
+  $('mMove').textContent = move;
+  $('bFloor').style.width = Math.min(100, floor / 3 * 100) + '%';
+  $('bHigh').style.width = Math.min(100, high / 3 * 100) + '%';
+  $('bMove').style.width = Math.min(100, move / 40 * 100) + '%';
+  $('sAlarms').textContent = d.alarms + ' 次';
+  $('sUptime').textContent = fmtDur(d.uptime);
+  renderState();
+  if (st === 'ALARM') alert_();
+}
+
+function onEvent(d) {
+  events.unshift({ t: new Date(), from: d.from, to: d.to });
+  if (events.length > 100) events.pop();
+  $('log').innerHTML = events.map(e =>
+    `<li><time>${e.t.toLocaleTimeString('zh-TW', { hour12: false })}</time><span class="tag ${e.to}">${NAMES[e.to] || e.to}</span><span style="color:var(--muted)">← ${NAMES[e.from] || e.from}</span></li>`).join('');
+  const n = events.filter(e => e.to === 'ALARM').length;
+  $('logCount').textContent = n ? `本頁開啟後警報 ${n} 次` : '';
+  if (d.to === 'ALARM') notify();
+}
+
+function renderState() {
+  const online = Date.now() - lastMsg < 5000;
+  setConn($('devConn'), online ? 'ok' : (lastMsg ? 'bad' : 'warn'), online ? 'AMB82 在線' : (lastMsg ? 'AMB82 沒有回應' : '等待裝置資料'));
+  const el = $('state');
+  if (!online || !curState) {
+    el.className = 'state OFFLINE';
+    $('stateName').textContent = lastMsg ? '裝置離線' : '等待資料';
+    $('stateHint').textContent = lastMsg ? '超過 5 秒沒有收到 AMB82 的資料' : '尚未收到 AMB82 的資料';
+    $('since').textContent = '—';
+  } else {
+    el.className = 'state ' + curState;
+    $('stateName').textContent = NAMES[curState] || curState;
+    $('stateHint').textContent = HINTS[curState] || '';
+    $('since').textContent = ((Date.now() - stateSince) / 1000).toFixed(0) + ' 秒';
+  }
+  $('banner').classList.toggle('show', online && curState === 'ALARM');
+  $('sLast').textContent = lastMsg ? ((Date.now() - lastMsg) / 1000).toFixed(0) + ' 秒前' : '—';
+}
+
+function fmtDur(s) {
+  if (s == null) return '—';
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  return h ? `${h} 時 ${m} 分` : (m ? `${m} 分 ${ss} 秒` : `${ss} 秒`);
+}
+
+// ---- 警報聲與通知 ----
+function beep() {
+  if (!soundOn || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = 880; o.type = 'square'; g.gain.value = 0.08;
+  o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.25);
+}
+let lastBeep = 0;
+function alert_() { if (Date.now() - lastBeep > 900) { lastBeep = Date.now(); beep(); } }
+function notify() {
+  try { if (window.Notification && Notification.permission === 'granted') new Notification('浴室跌倒守護者', { body: '偵測到跌倒！請立即前往浴室查看' }); } catch (e) {}
+}
+$('soundBtn').onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  $('soundBtn').classList.toggle('on', soundOn);
+  $('soundBtn').textContent = soundOn ? '🔔 警報聲已啟用' : '🔔 啟用警報聲';
+  if (soundOn) beep();
+};
+$('notifyBtn').onclick = async () => {
+  if (!window.Notification) { $('notifyBtn').textContent = '此瀏覽器不支援通知'; return; }
+  const p = await Notification.requestPermission();
+  $('notifyBtn').textContent = p === 'granted' ? '📱 通知已啟用' : '📱 通知未允許';
+  $('notifyBtn').classList.toggle('on', p === 'granted');
+};
+$('applyBtn').onclick = () => {
+  deviceId = $('devId').value.trim() || DEFAULT_DEVICE;
+  try { localStorage.setItem('bfg-device', deviceId); } catch (e) {}
+  curState = null; lastMsg = 0; hist.length = 0; connect();
+};
+
+// ---- 圖表 ----
+function drawChart() {
+  const cv = $('chart'), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const L = 30, R = 6, T = 6, B = 26, pw = W - L - R, ph = H - T - B;
+  const now = Date.now(), x = t => L + (1 - (now - t) / (HIST_SEC * 1000)) * pw;
+  c.font = '11px system-ui'; c.fillStyle = '#8b95a7'; c.strokeStyle = '#1e293b'; c.lineWidth = 1;
+  for (let k = 0; k <= 3; k++) {
+    const y = T + ph - k / 3 * ph;
+    c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke();
+    c.fillText(k.toFixed(0), 10, y + 4);
+  }
+  for (const h of hist) {               // 移動點柱（右軸 0–40）
+    if (!h.move) continue;
+    c.strokeStyle = 'rgba(248,113,113,.45)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x(h.t), T + ph); c.lineTo(x(h.t), T + ph - Math.min(h.move, 40) / 40 * ph); c.stroke();
+  }
+  for (const [key, col] of [['high', '#4ade80'], ['floor', '#60a5fa']]) {
+    c.strokeStyle = col; c.lineWidth = 2; c.beginPath();
+    hist.forEach((h, i) => { const y = T + ph - Math.min(h[key], 3) / 3 * ph; i ? c.lineTo(x(h.t), y) : c.moveTo(x(h.t), y); });
+    c.stroke();
+  }
+  for (let i = 0; i < hist.length; i++) {   // 狀態色帶
+    const x0 = x(hist[i].t), x1 = i + 1 < hist.length ? x(hist[i + 1].t) : x(now);
+    c.fillStyle = COLORS[hist[i].state] || '#475569';
+    c.fillRect(x0, H - B + 8, Math.max(1, x1 - x0), 8);
+  }
+  c.fillStyle = '#8b95a7';
+  c.fillText(`-${HIST_SEC / 60} 分`, L, H - 2);
+  c.textAlign = 'right'; c.fillText('現在', W - R, H - 2); c.textAlign = 'left';
+}
+
+setInterval(() => { renderState(); drawChart(); }, 500);
+window.addEventListener('resize', drawChart);
+connect();
+</script>
+</body>
+</html>

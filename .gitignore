@@ -1,0 +1,10 @@
+# Wi-Fi 帳密：不上傳
+**/secrets.h
+
+# 編譯產物、繳交檔
+build/
+submission/
+
+# Python
+__pycache__/
+*.pyc
