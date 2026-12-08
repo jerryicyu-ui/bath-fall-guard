@@ -865,15 +865,10 @@
   <tr><td><code>bathguard/itilab-bfg01/event</code></td><td>狀態改變時</td><td><code>{"from":"EMPTY","to":"ACTIVE","uptime":102,"alarms":0}</code></td></tr>
 </table>
 </div>
-<p>網頁儀表板 <code>dashboard/index.html</code> 以 MQTT.js 經 WebSocket（<code>wss://broker.emqx.io:8084/mqtt</code>）訂閱上述主題，不需要伺服器，電腦或手機瀏覽器開啟即可。畫面顯示目前狀態（跌倒警報時閃爍並顯示紅色警示列）、三項特徵、累計警報次數、裝置運作時間、最近 2 分鐘的特徵曲線與狀態色帶，以及事件紀錄；並提供警報聲與瀏覽器通知。右上角顯示 MQTT 與 AMB82 的連線狀態，超過 5 秒沒有收到資料即顯示裝置離線。</p>
-<figure>
-  <div class="shot"><div class="placeholder">待補：手機儀表板截圖（活動中）</div></div>
-  <div class="shot"><div class="placeholder">待補：手機儀表板截圖（跌倒警報）</div></div>
-<figcaption class="caption">圖 7　網頁儀表板（左：活動中；右：跌倒警報）</figcaption>
-</figure>
+<p>網頁儀表板 <code>dashboard/index.html</code> 以 MQTT.js 經 WebSocket（<code>wss://broker.emqx.io:8084/mqtt</code>）訂閱上述主題，不需要伺服器，電腦或手機瀏覽器開啟即可。畫面顯示目前狀態（跌倒警報時閃爍並顯示紅色警示列）、三項特徵、累計警報次數、裝置運作時間、最近 2 分鐘的特徵曲線與狀態色帶，以及事件紀錄；並提供警報聲與瀏覽器通知。右上角顯示 MQTT 與 AMB82 的連線狀態，超過 5 秒沒有收到資料即顯示裝置離線。手機實際操作畫面見展示影片後半段。</p>
 <figure>
   <img src="images/gui_alarm.png" style="width:100%;border:1px solid #999">
-<figcaption class="caption">圖 8　電腦監看介面（擷取自展示影片）：狀態、三項特徵、點雲側視圖、30 秒時間軸與事件紀錄。<br>此段影片錄製時介面由電腦端計算；之後改為直接顯示 AMB82 的判斷，兩者逐幀一致（表 11）。</figcaption>
+<figcaption class="caption">圖 7　電腦監看介面（擷取自展示影片）：狀態、三項特徵、點雲側視圖、30 秒時間軸與事件紀錄。<br>此段影片錄製時介面由電腦端計算；之後改為直接顯示 AMB82 的判斷，兩者逐幀一致（表 11）。</figcaption>
 </figure>
 
 <h2>八、限制與改進方向</h2>
